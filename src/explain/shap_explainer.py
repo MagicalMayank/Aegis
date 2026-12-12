@@ -6,7 +6,6 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-import shap
 import xgboost as xgb
 
 from src.models.base import BaseFraudModel
@@ -35,8 +34,10 @@ class SHAPExplainer:
         self.feature_columns = feature_columns
         self.estimator = _unwrap_tree_estimator(model)
         self._is_xgb = isinstance(self.estimator, (xgb.XGBModel, xgb.Booster))
-        self.explainer: shap.TreeExplainer | None = None
+        self.explainer: Any = None
         if not self._is_xgb:
+            import shap
+
             self.explainer = shap.TreeExplainer(self.estimator)
 
     def _prepare_df(self, X: pd.DataFrame) -> pd.DataFrame:

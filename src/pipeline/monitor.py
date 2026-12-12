@@ -9,7 +9,6 @@ import numpy as np
 import pandas as pd
 
 from src.drift.detectors import DriftMonitor
-from src.drift.simulators import ConceptDriftSimulator
 from src.pipeline.inference import InferenceService
 
 
@@ -141,6 +140,8 @@ class MonitoringService:
         adaptation_strategy: str = "triggered_retrain",
     ) -> dict[str, Any]:
         """Run an on-demand ConceptDriftSimulator trajectory for the Drift Simulator UI."""
+        from src.drift.simulators import ConceptDriftSimulator
+
         sim = ConceptDriftSimulator(txns_per_day=180, seed=42)
         if scenario == "sudden":
             res = sim.simulate_sudden_drift(

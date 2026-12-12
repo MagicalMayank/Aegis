@@ -6,14 +6,11 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-import torch
-import torch.nn as nn
 from sklearn.ensemble import IsolationForest
 from sklearn.ensemble._iforest import _average_path_length
 from sklearn.neighbors import LocalOutlierFactor
 from sklearn.preprocessing import RobustScaler
 from sklearn.svm import OneClassSVM
-from torch.utils.data import DataLoader, TensorDataset
 
 from src.models.base import BaseFraudModel
 
@@ -241,32 +238,8 @@ class OneClassSVMModel(_BaseScoreAnomalyModel):
         return {"nu": self.nu, "gamma": self.gamma, "max_fit_samples": self.max_fit_samples}
 
 
-class _TabularAutoencoderNet(nn.Module):
-    def __init__(self, input_dim: int, dropout: float = 0.15) -> None:
-        super().__init__()
-        self.encoder = nn.Sequential(
-            nn.Linear(input_dim, 64),
-            nn.ReLU(),
-            nn.Dropout(dropout),
-            nn.Linear(64, 32),
-            nn.ReLU(),
-            nn.Linear(32, 16),
-            nn.ReLU(),
-        )
-        self.decoder = nn.Sequential(
-            nn.Linear(16, 32),
-            nn.ReLU(),
-            nn.Linear(32, 64),
-            nn.ReLU(),
-            nn.Linear(64, input_dim),
-        )
-
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        return self.decoder(self.encoder(x))
-
-
 class AutoencoderModel(_BaseScoreAnomalyModel):
-    """PyTorch MLP Autoencoder scoring anomalies via reconstruction error."""
+    """PyTorch-trained MLP Autoencoder with zero-dependency NumPy inference."""
 
     name = "autoencoder"
 
@@ -285,11 +258,39 @@ class AutoencoderModel(_BaseScoreAnomalyModel):
         self.dropout = dropout
         self.seed = seed
         self.scaler = RobustScaler()
-        self.net: _TabularAutoencoderNet | None = None
+        self.net: Any = None
+        self._numpy_layers: list[tuple[np.ndarray, np.ndarray, bool]] = []
+
+    def export_numpy_weights(self) -> None:
+        """Extract dense linear weights from PyTorch module for Torch-free serving."""
+        if self.net is None:
+            return
+        import torch.nn as nn
+
+        layers: list[tuple[np.ndarray, np.ndarray, bool]] = []
+        linears = [m for m in list(self.net.encoder) + list(self.net.decoder) if isinstance(m, nn.Linear)]
+        for i, layer in enumerate(linears):
+            w = layer.weight.detach().cpu().numpy().astype(np.float32)
+            b = layer.bias.detach().cpu().numpy().astype(np.float32)
+            apply_relu = i < (len(linears) - 1)
+            layers.append((w, b, apply_relu))
+        self._numpy_layers = layers
+        self.net = None
 
     def _reconstruction_errors(self, X_scaled: np.ndarray) -> np.ndarray:
+        layers = getattr(self, "_numpy_layers", None)
+        if layers:
+            h = X_scaled.astype(np.float32)
+            for w, b, apply_relu in layers:
+                h = h @ w.T + b
+                if apply_relu:
+                    h = np.maximum(h, 0.0)
+            return np.mean((h - X_scaled) ** 2, axis=1)
+
         if self.net is None:
             raise RuntimeError("AutoencoderModel must be fitted first")
+        import torch
+
         self.net.eval()
         with torch.no_grad():
             tensor_x = torch.from_numpy(X_scaled.astype(np.float32))
@@ -304,6 +305,33 @@ class AutoencoderModel(_BaseScoreAnomalyModel):
         X_val: pd.DataFrame | np.ndarray | None = None,
         y_val: pd.Series | np.ndarray | None = None,
     ) -> AutoencoderModel:
+        import torch
+        import torch.nn as nn
+        from torch.utils.data import DataLoader, TensorDataset
+
+        class _TabularAutoencoderNet(nn.Module):
+            def __init__(self, input_dim: int, dropout: float = 0.15) -> None:
+                super().__init__()
+                self.encoder = nn.Sequential(
+                    nn.Linear(input_dim, 64),
+                    nn.ReLU(),
+                    nn.Dropout(dropout),
+                    nn.Linear(64, 32),
+                    nn.ReLU(),
+                    nn.Linear(32, 16),
+                    nn.ReLU(),
+                )
+                self.decoder = nn.Sequential(
+                    nn.Linear(16, 32),
+                    nn.ReLU(),
+                    nn.Linear(32, 64),
+                    nn.ReLU(),
+                    nn.Linear(64, input_dim),
+                )
+
+            def forward(self, x: torch.Tensor) -> torch.Tensor:
+                return self.decoder(self.encoder(x))
+
         torch.manual_seed(self.seed)
         X_arr = _to_clean_array(X)
         y_arr = np.asarray(y, dtype=int) if y is not None else None
@@ -329,6 +357,7 @@ class AutoencoderModel(_BaseScoreAnomalyModel):
                 loss.backward()
                 opt.step()
 
+        self.export_numpy_weights()
         norm_err = self._reconstruction_errors(X_scaled)
         self._fit_score_normalizer(norm_err)
         return self

@@ -3,7 +3,7 @@ services:
     name: aegis-fraud-api
     runtime: python
     plan: starter
-    buildCommand: pip install -r requirements.txt && pip install -e . --no-deps && python scripts/generate_synthetic_data.py --days 20 --txns-per-day 350 --output data/synthetic/transactions_baseline.parquet
+    buildCommand: pip install --no-cache-dir -r requirements-render.txt && pip install --no-deps -e . && python scripts/generate_synthetic_data.py --days 15 --txns-per-day 250 --output data/synthetic/transactions_baseline.parquet
     startCommand: uvicorn src.api.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /health
     envVars:
@@ -13,5 +13,15 @@ services:
         value: production
       - key: CELERY_EAGER
         value: "true"
+      - key: AEGIS_EAGER_STARTUP
+        value: "false"
+      - key: AEGIS_STARTUP_ROWS
+        value: "600"
+      - key: OMP_NUM_THREADS
+        value: "1"
+      - key: OPENBLAS_NUM_THREADS
+        value: "1"
+      - key: MKL_NUM_THREADS
+        value: "1"
       - key: CORS_ORIGINS
         value: "https://aegis-fraud.vercel.app,http://localhost:5173"

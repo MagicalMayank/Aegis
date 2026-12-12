@@ -5,7 +5,6 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-import mlflow
 import numpy as np
 import pandas as pd
 
@@ -358,6 +357,8 @@ class ConceptDriftSimulator:
 
         if enable_mlflow:
             from pathlib import Path
+
+            import mlflow
 
             Path("mlruns").mkdir(parents=True, exist_ok=True)
             mlflow.set_tracking_uri("sqlite:///mlruns/mlflow.db")

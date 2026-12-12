@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import gc
 import json
+import os
 import time
 import uuid
 from pathlib import Path
@@ -12,7 +14,6 @@ import joblib
 import numpy as np
 import pandas as pd
 
-from src.explain.counterfactuals import CounterfactualExplainer
 from src.explain.natural_language import HistoricalFraudIndex, NaturalLanguageExplainer
 from src.explain.shap_explainer import SHAPExplainer
 from src.features.pipeline import FeaturePipeline
@@ -59,7 +60,7 @@ class InferenceService:
         self.shap_explainer: SHAPExplainer | None = None
         self.nl_explainer: NaturalLanguageExplainer | None = None
         self.fraud_index: HistoricalFraudIndex | None = None
-        self.cf_explainer: CounterfactualExplainer | None = None
+        self.cf_explainer: Any = None
 
         self.reference_features: pd.DataFrame = pd.DataFrame()
         self.recent_transactions: pd.DataFrame = pd.DataFrame()
@@ -84,8 +85,9 @@ class InferenceService:
             self.test_metrics = dict(meta.get("test_metrics", {}))
 
         # Load recent offline features + raw sample to fit online FeaturePipeline & graph
+        startup_rows = int(os.environ.get("AEGIS_STARTUP_ROWS", "2000"))
         if self.raw_sample_path.exists():
-            raw_tail = pd.read_parquet(self.raw_sample_path).tail(6000).reset_index(drop=True)
+            raw_tail = pd.read_parquet(self.raw_sample_path).tail(startup_rows).reset_index(drop=True)
             raw_tail["timestamp"] = pd.to_datetime(raw_tail["timestamp"], utc=True)
             self.recent_transactions = raw_tail
             feat_df = self.feature_pipeline.fit_transform(raw_tail)
@@ -105,6 +107,7 @@ class InferenceService:
                 self.recent_transactions["risk_level"] = [
                     risk_level_from_prob(float(p)) for p in cal_probs
                 ]
+            gc.collect()
         else:
             # Minimal fallback if invoked before offline generation
             try:
@@ -122,8 +125,10 @@ class InferenceService:
 
         self._loaded = True
 
-    def _get_cf_explainer(self) -> CounterfactualExplainer | None:
+    def _get_cf_explainer(self) -> Any:
         if self.cf_explainer is None and self.model is not None and not self.reference_features.empty:
+            from src.explain.counterfactuals import CounterfactualExplainer
+
             self.cf_explainer = CounterfactualExplainer(
                 model=self.model,
                 reference_df=self.reference_features,

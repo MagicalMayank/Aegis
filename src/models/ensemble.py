@@ -4,11 +4,9 @@ from __future__ import annotations
 
 from typing import Any
 
-import lightgbm as lgb
 import numpy as np
 import pandas as pd
 import xgboost as xgb
-from catboost import CatBoostClassifier
 from sklearn.ensemble import RandomForestClassifier
 
 from src.models.base import BaseFraudModel
@@ -56,6 +54,8 @@ class RandomForestModel(BaseFraudModel):
         return self
 
     def predict_proba(self, X: pd.DataFrame | np.ndarray) -> np.ndarray:
+        if self.model is None:
+            raise RuntimeError("CatBoostModel must be fitted before predict_proba")
         return self.model.predict_proba(_to_clean_array(X))[:, 1]
 
     def get_params(self) -> dict[str, Any]:
@@ -169,7 +169,7 @@ class LightGBMModel(BaseFraudModel):
         self.subsample = subsample
         self.colsample_bytree = colsample_bytree
         self.seed = seed
-        self.model: lgb.LGBMClassifier | None = None
+        self.model: Any = None
 
     def fit(
         self,
@@ -178,6 +178,8 @@ class LightGBMModel(BaseFraudModel):
         X_val: pd.DataFrame | np.ndarray | None = None,
         y_val: pd.Series | np.ndarray | None = None,
     ) -> LightGBMModel:
+        import lightgbm as lgb
+
         y_arr = np.asarray(y, dtype=int)
         pos = max(int(np.sum(y_arr == 1)), 1)
         neg = max(int(np.sum(y_arr == 0)), 1)
@@ -237,15 +239,7 @@ class CatBoostModel(BaseFraudModel):
         self.depth = depth
         self.learning_rate = learning_rate
         self.seed = seed
-        self.model = CatBoostClassifier(
-            iterations=iterations,
-            depth=depth,
-            learning_rate=learning_rate,
-            auto_class_weights="Balanced",
-            eval_metric="PRAUC",
-            random_seed=seed,
-            verbose=0,
-        )
+        self.model: Any = None
 
     def fit(
         self,
@@ -254,6 +248,17 @@ class CatBoostModel(BaseFraudModel):
         X_val: pd.DataFrame | np.ndarray | None = None,
         y_val: pd.Series | np.ndarray | None = None,
     ) -> CatBoostModel:
+        from catboost import CatBoostClassifier
+
+        self.model = CatBoostClassifier(
+            iterations=self.iterations,
+            depth=self.depth,
+            learning_rate=self.learning_rate,
+            auto_class_weights="Balanced",
+            eval_metric="PRAUC",
+            random_seed=self.seed,
+            verbose=0,
+        )
         X_tr = _to_clean_array(X)
         y_arr = np.asarray(y, dtype=int)
         if X_val is not None and y_val is not None and len(np.unique(y_val)) > 1:
@@ -269,6 +274,8 @@ class CatBoostModel(BaseFraudModel):
         return self
 
     def predict_proba(self, X: pd.DataFrame | np.ndarray) -> np.ndarray:
+        if self.model is None:
+            raise RuntimeError("CatBoostModel must be fitted before predict_proba")
         return self.model.predict_proba(_to_clean_array(X))[:, 1]
 
     def get_params(self) -> dict[str, Any]:

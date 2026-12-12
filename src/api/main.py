@@ -14,7 +14,9 @@ from src.api.state import services
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    services.startup()
+    # Bind port immediately on cloud hosts; warm inference lazily or via startup flag
+    if os.environ.get("AEGIS_EAGER_STARTUP", "true").lower() == "true":
+        services.startup()
     yield
 
 
@@ -42,7 +44,8 @@ app.include_router(monitoring.router)
 
 @app.get("/health", tags=["Health"])
 def health_check() -> dict[str, str]:
-    services.startup()
+    if not services._initialized:
+        return {"status": "ok", "model_version": "warming", "redis_connected": "false"}
     return {
         "status": "ok",
         "model_version": services.inference.model_version,
