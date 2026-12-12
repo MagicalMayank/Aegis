@@ -1,0 +1,136 @@
+# AEGIS Model, Calibration & Evaluation Configuration
+project:
+  name: "aegis-fraud-detection"
+  mlflow_tracking_uri: "http://localhost:5000"
+  baseline_experiment: "fraud_detection_baseline"
+  drift_experiment: "concept_drift_adaptation"
+  random_seed: 42
+
+validation:
+  strategy: "temporal_split"
+  # No random splits allowed in production or evaluation
+  train_start: "2024-01-01T00:00:00Z"
+  train_end: "2024-09-30T23:59:59Z"
+  val_start: "2024-10-01T00:00:00Z"
+  val_end: "2024-11-30T23:59:59Z"
+  test_start: "2024-12-01T00:00:00Z"
+  test_end: "2024-12-31T23:59:59Z"
+  rolling_cv:
+    initial_train_months: 3
+    step_months: 1
+    test_months: 1
+
+cost_matrix:
+  # Business values in USD
+  tp_benefit: 500.0        # Average fraud loss prevented
+  fp_cost: 15.0            # Analyst review + customer friction cost
+  fn_cost: 500.0           # Missed fraud chargeback/loss
+  tn_benefit: 0.0
+  analyst_review_minutes: 12.0
+
+risk_tiers:
+  low: [0.0, 0.25]
+  medium: [0.25, 0.55]
+  high: [0.55, 0.80]
+  critical: [0.80, 1.01]
+
+models:
+  tier1_baselines:
+    logistic_regression:
+      C: 1.0
+      class_weight: "balanced"
+      max_iter: 1000
+    decision_tree:
+      max_depth: 6
+      min_samples_leaf: 50
+      class_weight: "balanced"
+    naive_bayes:
+      var_smoothing: 1.0e-9
+
+  tier2_ensembles:
+    random_forest:
+      n_estimators: 300
+      max_depth: 14
+      min_samples_leaf: 20
+      class_weight: "balanced_subsample"
+      n_jobs: -1
+    xgboost:
+      n_estimators: 600
+      max_depth: 6
+      learning_rate: 0.05
+      subsample: 0.8
+      colsample_bytree: 0.8
+      tree_method: "hist"
+      eval_metric: "aucpr"
+      early_stopping_rounds: 50
+    lightgbm:
+      n_estimators: 600
+      num_leaves: 63
+      learning_rate: 0.05
+      subsample_freq: 1
+      subsample: 0.8
+      colsample_bytree: 0.8
+      metric: "average_precision"
+    catboost:
+      iterations: 600
+      depth: 6
+      learning_rate: 0.05
+      auto_class_weights: "Balanced"
+
+  tier3_anomaly:
+    isolation_forest:
+      n_estimators: 200
+      contamination: 0.015
+      max_samples: "auto"
+    local_outlier_factor:
+      n_neighbors: 35
+      novelty: true
+      contamination: 0.015
+    one_class_svm:
+      kernel: "rbf"
+      nu: 0.02
+      gamma: "scale"
+    autoencoder:
+      hidden_dims: [64, 32, 16, 32, 64]
+      dropout: 0.15
+      epochs: 30
+      batch_size: 512
+      learning_rate: 1.0e-3
+
+  tier4_neural:
+    enabled: false  # Optional future extension (initial stack: GBDTs + Isolation Forest + Autoencoder)
+    sequence_gru:
+      hidden_dim: 64
+      num_layers: 2
+      seq_len: 20
+      epochs: 20
+    gnn_fraud_ring:
+      hidden_dim: 64
+      num_hops: 2
+      epochs: 25
+
+  ensemble:
+    method: "stacking"  # stacking | blending
+    level0_models: ["xgboost", "isolation_forest", "autoencoder"]
+    level1_meta_learner: "logistic_regression"
+    blending_weights:
+      xgboost: 0.50
+      isolation_forest: 0.30
+      autoencoder: 0.20
+
+calibration:
+  method: "isotonic"  # isotonic | platt
+  cv_folds: "prefit"
+  target_ece_max: 0.05
+
+threshold_optimization:
+  sweep_min: 0.01
+  sweep_max: 0.99
+  sweep_step: 0.01
+  objective: "minimize_expected_cost"
+
+targets:
+  pr_auc_min: 0.85
+  precision_at_1pct_fpr_min: 0.80
+  ece_max: 0.05
+  api_p99_latency_ms_max: 100

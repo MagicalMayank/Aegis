@@ -1,0 +1,60 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+ENV/
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+htmlcov/
+.coverage
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Data & Artifacts (raw/large datasets excluded; schemas & configs tracked)
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+data/synthetic/*
+!data/synthetic/.gitkeep
+data/drift_scenarios/*
+!data/drift_scenarios/.gitkeep
+mlruns/
+mlartifacts/
+catboost_info/
+*.parquet
+*.pkl
+*.joblib
+*.onnx
+*.pt
+artifacts/*
+!artifacts/models/
+!artifacts/models/**
+!artifacts/drift/
+!artifacts/drift/**
+
+# Node / SvelteKit
+frontend/node_modules/
+frontend/.svelte-kit/
+frontend/build/
+frontend/.vercel/
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

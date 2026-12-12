@@ -1,0 +1,85 @@
+# AEGIS Concept Drift Detection, Simulation & Adaptation Configuration
+monitoring:
+  reference_window_days: 30
+  evaluation_window_days: 7
+  rolling_metrics_windows_days: [7, 30]
+  precision_at_k: 100
+  check_interval_minutes: 60
+
+statistical_detectors:
+  psi:
+    bins: 10
+    warning_threshold: 0.10
+    alert_threshold: 0.25
+  kolmogorov_smirnov:
+    p_value_threshold: 0.01
+  chi_squared:
+    p_value_threshold: 0.01
+  kl_divergence:
+    alert_threshold: 0.20
+  jensen_shannon:
+    alert_threshold: 0.15
+  wasserstein:
+    normalized_alert_threshold: 0.25
+
+stream_detectors:
+  adwin:
+    delta: 0.002
+  ddm:
+    warning_level: 2.0
+    out_control_level: 3.0
+  eddm:
+    alpha: 0.95
+    beta: 0.90
+  page_hinkley:
+    min_instances: 30
+    delta: 0.005
+    threshold: 50.0
+  hddm_a:
+    drift_confidence: 0.001
+    warning_confidence: 0.005
+
+adaptation:
+  default_strategy: "triggered_retrain"
+  strategies:
+    periodic_retrain:
+      interval_days: 7
+      rolling_window_days: 60
+    triggered_retrain:
+      min_cooldown_hours: 24
+      trigger_on_psi_features_pct: 0.20
+      trigger_on_pr_auc_drop: 0.05
+      rolling_window_days: 45
+    online_learning:
+      model: "river_arf"  # Adaptive Random Forest / Hoeffding Adaptive Tree
+      grace_period: 200
+    ensemble_of_experts:
+      max_experts: 5
+      decay_half_life_days: 14
+    adaptive_threshold:
+      target_fpr: 0.01
+      recalibration_window_hours: 24
+
+simulation:
+  default_txns_per_day: 5000
+  base_fraud_rate: 0.015
+  scenarios:
+    gradual:
+      days: 90
+      magnitude: 0.5
+    sudden:
+      days: 90
+      drift_day: 45
+      magnitude: 0.8
+    adversarial:
+      days: 30
+      evasion_budget_pct: 0.25
+      poison_rate: 0.05
+    seasonal:
+      days: 90
+      amplitude: 0.4
+
+sla_targets:
+  sudden_drift_detection_hours_max: 24
+  post_adaptation_pr_auc_retention_min: 0.90
+  ninety_day_max_degradation: 0.05

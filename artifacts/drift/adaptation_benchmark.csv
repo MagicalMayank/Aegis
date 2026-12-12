@@ -1,0 +1,13 @@
+scenario,strategy,baseline_pr_auc,post_drift_min_pr_auc,post_adaptation_pr_auc,pr_auc_retention_pct,degradation_pct,detection_delay_hours,retrain_count
+sudden_drift,periodic_retrain,0.9995,0.5605,1.0,100.05,0.0,0.0,10
+sudden_drift,triggered_retrain,0.9995,0.5898,1.0,100.05,0.0,0.0,23
+sudden_drift,ensemble_of_experts,0.9995,0.8135,1.0,100.05,0.0,0.0,68
+sudden_drift,online_learning_river,0.8906,1.0,1.0,112.29,0.0,0.0,68
+sudden_drift,static_baseline,0.9995,0.1825,0.4693,46.95,53.05,0.0,0
+sudden_drift,adaptive_threshold,0.9995,0.1825,0.4693,46.95,53.05,0.0,0
+gradual_drift,static_baseline,0.9941,0.9444,1.0,100.6,0.0,0.0,0
+gradual_drift,periodic_retrain,0.9941,0.9583,1.0,100.6,0.0,0.0,11
+gradual_drift,triggered_retrain,0.9941,0.9762,1.0,100.6,0.0,0.0,25
+gradual_drift,adaptive_threshold,0.9941,0.9444,1.0,100.6,0.0,0.0,0
+gradual_drift,online_learning_river,0.8964,0.8445,0.9953,111.04,0.0,0.0,75
+gradual_drift,ensemble_of_experts,0.9941,0.8968,0.9866,99.25,0.75,0.0,75

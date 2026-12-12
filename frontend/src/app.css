@@ -1,0 +1,117 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --void: #0A0A0F;
+  --abyss: #12121A;
+  --surface: #1A1A25;
+  --elevated: #22222F;
+  --violet: #8B5CF6;
+  --violet-dark: #7C3AED;
+  --violet-light: #A78BFA;
+  --violet-glow: rgba(139, 92, 246, 0.30);
+  --threat-critical: #EF4444;
+  --threat-high: #F97316;
+  --threat-medium: #EAB308;
+  --threat-low: #22C55E;
+  --info: #3B82F6;
+  --text-primary: #F8FAFC;
+  --text-secondary: #94A3B8;
+  --text-muted: #64748B;
+
+  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-decelerate: cubic-bezier(0, 0, 0.2, 1);
+  --ease-accelerate: cubic-bezier(0.4, 0, 1, 1);
+}
+
+@layer base {
+  body {
+    background-color: var(--void);
+    color: var(--text-primary);
+    font-family: 'Inter', system-ui, sans-serif;
+  }
+
+  h1 {
+    font-size: 2.25rem;
+    line-height: 1.2;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  h2 {
+    font-size: 1.5rem;
+    line-height: 1.3;
+    font-weight: 600;
+  }
+
+  h3 {
+    font-size: 1.125rem;
+    line-height: 1.4;
+    font-weight: 500;
+  }
+}
+
+.metric-value {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 1.875rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.metric-label {
+  font-size: 0.875rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-secondary);
+}
+
+.aegis-card {
+  background-color: var(--surface);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 0.75rem;
+  transition: border-color 300ms var(--ease-standard), box-shadow 300ms var(--ease-standard);
+}
+
+.aegis-card:hover {
+  border-color: rgba(139, 92, 246, 0.55);
+  box-shadow: 0 0 24px var(--violet-glow);
+}
+
+.aegis-btn {
+  transition: transform 150ms var(--ease-standard), background-color 150ms var(--ease-standard), border-color 150ms var(--ease-standard);
+}
+
+.aegis-btn:hover {
+  transform: scale(1.02);
+}
+
+@keyframes pageEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.page-transition {
+  animation: pageEnter 300ms var(--ease-decelerate) both;
+}
+
+@keyframes streamFlyIn {
+  from {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.stream-item {
+  animation: streamFlyIn 400ms var(--ease-decelerate) both;
+}

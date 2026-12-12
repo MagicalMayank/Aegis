@@ -1,0 +1,48 @@
+# AEGIS Feature Engineering & Dual Feature Store Configuration
+feature_store:
+  offline:
+    backend: "parquet"
+    base_path: "data/processed/features"
+    partition_by: ["year", "month"]
+    version: "v1.0.0"
+  online:
+    backend: "redis"
+    redis_url: "redis://localhost:6379/0"
+    key_prefix: "aegis:fs:v1"
+    ttl_seconds:
+      user_velocity: 2592000     # 30 days
+      card_velocity: 2592000     # 30 days
+      device_velocity: 2592000   # 30 days
+      entity_aggregates: 604800  # 7 days
+      graph_metrics: 86400       # 24 hours
+
+velocity:
+  windows_hours: [1, 6, 24, 168, 720]  # 1h, 6h, 24h, 7d, 30d
+  amount_windows_days: [7, 30, 90]
+  entities: ["user_id", "card_id", "device_id"]
+  epsilon: 1.0e-6
+
+behavioral:
+  max_geo_speed_kmh: 900.0  # Commercial aviation threshold for geo-impossibility
+  recent_device_window_days: 30
+  recent_payment_window_days: 30
+
+graph:
+  node_types: ["user", "merchant", "device", "card"]
+  edge_types: ["transacted_at", "used_device", "used_card", "shared_ip"]
+  community_algorithm: "louvain"
+  pagerank_alpha: 0.85
+  snapshot_window_days: 30
+  min_ring_size: 3
+
+entity_aggregates:
+  entities:
+    - "merchant_id"
+    - "card_merchant_pair"
+    - "device_id"
+    - "ip_address"
+    - "email_domain"
+  # Empirical Bayes / Laplace smoothing prior to prevent cold-start overfitting
+  smoothing_prior_weight: 20.0
+  prior_fraud_rate: 0.015
+  lookback_days: 90
