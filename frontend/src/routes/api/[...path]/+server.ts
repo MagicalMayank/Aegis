@@ -1,12 +1,20 @@
 import { env } from '$env/dynamic/private';
+import type { Config } from '@sveltejs/adapter-vercel';
 import type { RequestHandler } from './$types';
 
+export const config: Config = {
+  maxDuration: 60
+};
+
 function resolveBackendBase(): string {
-  const raw = env.API_URL || env.VITE_API_URL || 'http://127.0.0.1:8000';
+  const raw =
+    env.API_URL ||
+    env.VITE_API_URL ||
+    (env.VERCEL ? 'https://aegis-iyad.onrender.com' : 'http://127.0.0.1:8000');
   return raw.replace(/\/+$/, '');
 }
 
-const proxy: RequestHandler = async ({ params, request, url, fetch }) => {
+const proxy: RequestHandler = async ({ params, request, url }) => {
   const base = resolveBackendBase();
   const targetUrl = `${base}/api/${params.path}${url.search}`;
 
@@ -21,10 +29,11 @@ const proxy: RequestHandler = async ({ params, request, url, fetch }) => {
   const body = hasBody ? await request.arrayBuffer() : undefined;
 
   try {
-    const upstream = await fetch(targetUrl, {
+    const upstream = await globalThis.fetch(targetUrl, {
       method,
       headers,
-      body
+      body,
+      signal: AbortSignal.timeout(55000)
     });
 
     const respHeaders = new Headers();
